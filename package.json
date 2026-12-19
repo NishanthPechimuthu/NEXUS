@@ -1,0 +1,26 @@
+{
+  "name": "nexus-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NEXUS distributed infrastructure monitoring and controlled administration platform",
+  "workspaces": [
+    "master/server",
+    "master/client",
+    "agent"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace master/server run dev",
+    "dev:client": "npm --workspace master/client run dev",
+    "dev:agent": "npm --workspace agent run dev",
+    "build": "npm --workspace master/client run build",
+    "start:server": "npm --workspace master/server run start",
+    "seed:demo": "npm --workspace master/server run seed:demo",
+    "test": "npm --workspace master/server test && npm --workspace agent test",
+    "test:server": "npm --workspace master/server test",
+    "test:agent": "npm --workspace agent test",
+    "lint": "npm --workspace master/server run lint && npm --workspace master/client run lint && npm --workspace agent run lint"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

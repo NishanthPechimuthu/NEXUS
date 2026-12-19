@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Builds
+master/client/dist/
+dist/
+build/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+agent-credentials.json
+
+# Runtime state & logs
+logs/
+*.log
+npm-debug.log*
+.queue/
+coverage/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/settings.json
+.idea/
+
+BUILD_OBJECTIVES.md 
+MASTER_PROMPT.md
+STYLE_GUIDE.md
+TRACK.md
+VERIFICATION.md
