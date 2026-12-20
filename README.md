@@ -145,15 +145,14 @@ NEXUS interprets "MK-KIM" as NIST-standardized **ML-KEM (FIPS 203)** targeting *
 
 ## Documentation
 
-- [Architecture](file:///home/nishanth/Project/NEXUS/docs/architecture.md)
-- [Security Design](file:///home/nishanth/Project/NEXUS/docs/security.md)
-- [Cryptography & ML-KEM](file:///home/nishanth/Project/NEXUS/docs/cryptography.md)
-- [Render Deployment](file:///home/nishanth/Project/NEXUS/docs/deployment-render.md)
-- [Agent Installation Guide (Ubuntu/Debian)](file:///home/nishanth/Project/NEXUS/docs/agent-installation.md)
-- [API Reference](file:///home/nishanth/Project/NEXUS/docs/api.md)
-- [Testing Guide](file:///home/nishanth/Project/NEXUS/docs/testing.md)
-- [Known Limitations](file:///home/nishanth/Project/NEXUS/docs/limitations.md)
-- [Implementation Tracker (`TRACK.md`)](file:///home/nishanth/Project/NEXUS/TRACK.md)
+- [Architecture](./docs/architecture.md)
+- [Security Design](./docs/security.md) 
+- [Cryptography & ML-KEM](./docs/cryptography.md)
+- [Render Deployment](./docs/deployment-render.md)
+- [Agent Installation Guide (Ubuntu/Debian)](./docs/agent-installation.md)
+- [API Reference](./docs/api.md)
+- [Testing Guide](./docs/testing.md)
+- [Known Limitations](./docs/limitations.md)
 
 ## Known Unverified External Dependencies
 
