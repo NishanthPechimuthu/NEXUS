@@ -26,6 +26,7 @@ import {
 } from '../crypto/secrets.js';
 import { generateQrDataUrl, generateTotpEnrollment, verifyTotpToken } from '../crypto/totp.js';
 import { sendSecurityAlertEmail, sendVerificationEmail } from '../services/email.js';
+import { ensureDemoWorkspace } from '../services/demoSeed.js';
 import { recordAudit } from '../services/audit.js';
 import { env } from '../config/env.js';
 
@@ -536,6 +537,72 @@ authRouter.post(
         role: m.role,
         canExecuteServiceCommands: Boolean(m.canExecuteServiceCommands),
       })),
+    });
+  })
+);
+
+authRouter.get('/demo-status', (_req, res) => {
+  res.json({ enabled: Boolean(env.ALLOW_DEMO_SEED) });
+});
+
+authRouter.post(
+  '/demo-login',
+  authRateLimiter,
+  asyncHandler(async (req, res) => {
+    if (!env.ALLOW_DEMO_SEED) {
+      throw new AppError('Demo login is disabled in this environment', 403, 'DEMO_DISABLED');
+    }
+
+    const { demoUser, demoOrg } = await ensureDemoWorkspace({ forceReseed: false });
+    const memberships = await Membership.find({ userId: demoUser._id }).populate('organizationId');
+
+    // Default to showcase user's org (read-only Viewer) if present, else demoOrg
+    const showcaseMembership = memberships.find(
+      (m) => m.organizationId && !m.organizationId.isDemo && m.role === 'Viewer'
+    );
+    const activeMembership =
+      showcaseMembership ||
+      memberships.find((m) => String(m.organizationId?._id) === String(demoOrg._id)) ||
+      memberships[0];
+
+    const orgId = activeMembership.organizationId._id;
+    const { accessToken, refreshToken, csrfToken } = await createUserSession(demoUser, orgId, req);
+    setAuthCookies(res, { accessToken, refreshToken, csrfToken });
+
+    await recordAudit({
+      organizationId: orgId,
+      actorId: demoUser._id,
+      actorEmail: demoUser.email,
+      action: 'auth.demo_login',
+      targetType: 'organization',
+      targetId: String(orgId),
+      outcome: 'success',
+      severity: 'info',
+      req,
+      metadata: { role: activeMembership.role },
+    });
+
+    res.json({
+      user: demoUser.toSafeJSON(),
+      csrfToken,
+      activeOrganization: {
+        id: String(activeMembership.organizationId._id),
+        name: activeMembership.organizationId.name,
+        slug: activeMembership.organizationId.slug,
+        isDemo: Boolean(activeMembership.organizationId.isDemo),
+        role: activeMembership.role,
+        canExecuteServiceCommands: false,
+      },
+      organizations: memberships
+        .filter((m) => m.organizationId)
+        .map((m) => ({
+          id: String(m.organizationId._id),
+          name: m.organizationId.name,
+          slug: m.organizationId.slug,
+          isDemo: Boolean(m.organizationId.isDemo),
+          role: m.role,
+          canExecuteServiceCommands: false,
+        })),
     });
   })
 );

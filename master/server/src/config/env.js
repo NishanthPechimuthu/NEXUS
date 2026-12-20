@@ -34,6 +34,7 @@ const envSchema = z.object({
   ALLOW_DEMO_SEED: boolFromString,
   DEMO_ADMIN_EMAIL: z.string().email().default('demo-owner@nexus.local'),
   DEMO_ADMIN_PASSWORD: z.string().optional(),
+  DEMO_SHOWCASE_EMAIL: z.string().email().optional(),
   PQ_MODE: z.enum(['auto', 'disabled', 'hybrid-ml-kem-768-required']).default('auto'),
 });
 

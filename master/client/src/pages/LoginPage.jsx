@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { Eye, KeyRound, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -13,9 +13,30 @@ export function LoginPage() {
   const [totpCode, setTotpCode] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiFetch('/api/auth/demo-status')
+      .then((res) => setDemoEnabled(Boolean(res?.enabled)))
+      .catch(() => setDemoEnabled(false));
+  }, []);
+
+  const handleDemoLogin = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const data = await apiFetch('/api/auth/demo-login', { method: 'POST' });
+      setAuthenticated(data);
+      navigate('/');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -140,6 +161,18 @@ export function LoginPage() {
             <KeyRound size={14} aria-hidden="true" />
             <span>{useRecovery ? 'Use authenticator app instead' : 'Use a single-use recovery code'}</span>
           </button>
+
+          {demoEnabled ? (
+            <button
+              type="button"
+              className="nx-btn nx-btn-sm"
+              disabled={busy}
+              onClick={handleDemoLogin}
+            >
+              <Eye size={14} aria-hidden="true" />
+              <span>Demo Login (Read-Only / Simulated)</span>
+            </button>
+          ) : null}
         </form>
 
         <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--nx-border)', fontSize: 13, color: 'var(--nx-text-secondary)' }}>
