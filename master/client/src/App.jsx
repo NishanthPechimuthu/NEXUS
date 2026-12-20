@@ -2,7 +2,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { AppShell } from './components/AppShell.jsx';
 import { LoadingState } from './components/States.jsx';
-import { AuthPage } from './pages/AuthPage.jsx';
+import { LoginPage } from './pages/LoginPage.jsx';
+import { SignupPage } from './pages/SignupPage.jsx';
+import { VerifyEmailPage } from './pages/VerifyEmailPage.jsx';
 import { OverviewPage } from './pages/OverviewPage.jsx';
 import { EnvironmentsPage } from './pages/EnvironmentsPage.jsx';
 import { DevicesPage } from './pages/DevicesPage.jsx';
@@ -34,8 +36,9 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<AuthPage />} />
-          <Route path="/verify-email" element={<AuthPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route element={<ProtectedRoutes />}>
             <Route path="/" element={<OverviewPage />} />
             <Route path="/environments" element={<EnvironmentsPage />} />

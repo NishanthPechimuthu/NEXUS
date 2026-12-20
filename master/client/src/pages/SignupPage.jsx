@@ -1,56 +1,23 @@
 import { useState } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
-import { KeyRound, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../api/client.js';
-import { useAuth } from '../context/AuthContext.jsx';
 
-export function AuthPage() {
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-  const { setAuthenticated } = useAuth();
-
-  const initialToken = searchParams.get('token') || '';
-  const [mode, setMode] = useState(initialToken ? 'verify-email' : 'login');
-
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+export function SignupPage() {
+  const [step, setStep] = useState('signup'); // signup | enroll-totp | recovery-codes
   const [name, setName] = useState('');
   const [organizationName, setOrganizationName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
-  const [recoveryCode, setRecoveryCode] = useState('');
-  const [useRecovery, setUseRecovery] = useState(false);
 
-  const [verifyToken, setVerifyToken] = useState(initialToken);
   const [totpSetup, setTotpSetup] = useState(null);
   const [recoveryCodes, setRecoveryCodes] = useState(null);
+  const [emailDelivered, setEmailDelivered] = useState(true);
   const [devEmailToken, setDevEmailToken] = useState('');
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setError('');
-    setMessage('');
-    setBusy(true);
-    try {
-      const data = await apiFetch('/api/auth/login', {
-        method: 'POST',
-        body: {
-          email,
-          password,
-          ...(useRecovery ? { recoveryCode } : { totpCode }),
-        },
-      });
-      setAuthenticated(data);
-      navigate('/');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const handleSignup = async (e) => {
     e.preventDefault();
@@ -64,11 +31,11 @@ export function AuthPage() {
       });
       setTotpSetup(data.totpSetup);
       setMessage(data.message);
+      setEmailDelivered(Boolean(data.emailVerification?.delivered));
       if (data.emailVerification?.devVerificationToken) {
         setDevEmailToken(data.emailVerification.devVerificationToken);
-        setVerifyToken(data.emailVerification.devVerificationToken);
       }
-      setMode('enroll-totp');
+      setStep('enroll-totp');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -89,26 +56,7 @@ export function AuthPage() {
       setRecoveryCodes(data.recoveryCodes || []);
       setMessage(data.message);
       setTotpCode('');
-      setMode('recovery-codes');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleVerifyEmail = async (e) => {
-    e.preventDefault();
-    setError('');
-    setMessage('');
-    setBusy(true);
-    try {
-      const data = await apiFetch('/api/auth/verify-email', {
-        method: 'POST',
-        body: { token: verifyToken.trim() },
-      });
-      setMessage(data.message);
-      setMode('login');
+      setStep('recovery-codes');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -132,22 +80,12 @@ export function AuthPage() {
           <div>
             <div className="nx-brand-name">NEXUS</div>
             <div style={{ fontSize: 12, color: 'var(--nx-text-secondary)' }}>
-              Infrastructure Monitoring &amp; Controlled Administration
+              Create Organization &amp; Enroll Mandatory TOTP
             </div>
           </div>
         </div>
 
-        <div className="nx-tabs" style={{ marginBottom: 18 }}>
-          <button type="button" className={`nx-tab ${mode === 'login' ? 'active' : ''}`} onClick={() => { setMode('login'); setError(''); }}>
-            Sign In
-          </button>
-          <button type="button" className={`nx-tab ${mode === 'signup' ? 'active' : ''}`} onClick={() => { setMode('signup'); setError(''); }}>
-            Create Account
-          </button>
-          <button type="button" className={`nx-tab ${mode === 'verify-email' ? 'active' : ''}`} onClick={() => { setMode('verify-email'); setError(''); }}>
-            Verify Email
-          </button>
-        </div>
+        <h1 style={{ fontSize: 20, fontWeight: 600, margin: '0 0 16px' }}>Create Account</h1>
 
         {error ? (
           <div className="nx-banner nx-banner-critical" role="alert" style={{ marginBottom: 14 }}>
@@ -161,64 +99,7 @@ export function AuthPage() {
           </div>
         ) : null}
 
-        {mode === 'login' ? (
-          <form className="nx-form" onSubmit={handleLogin}>
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="login-email">Email</label>
-              <input id="login-email" type="email" className="nx-input" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" />
-            </div>
-
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="login-password">Password</label>
-              <input id="login-password" type="password" className="nx-input" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-            </div>
-
-            {!useRecovery ? (
-              <div className="nx-field">
-                <label className="nx-label" htmlFor="login-totp">TOTP Authenticator Code (6 digits)</label>
-                <input
-                  id="login-totp"
-                  className="nx-input mono"
-                  inputMode="numeric"
-                  placeholder="000000"
-                  maxLength={6}
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  required
-                  autoComplete="one-time-code"
-                />
-              </div>
-            ) : (
-              <div className="nx-field">
-                <label className="nx-label" htmlFor="login-recovery">Single-Use Recovery Code</label>
-                <input
-                  id="login-recovery"
-                  className="nx-input mono"
-                  placeholder="XXXXX-XXXXX"
-                  value={recoveryCode}
-                  onChange={(e) => setRecoveryCode(e.target.value)}
-                  required
-                />
-              </div>
-            )}
-
-            <button type="submit" className="nx-btn nx-btn-primary" disabled={busy}>
-              <ShieldCheck size={16} aria-hidden="true" />
-              <span>{busy ? 'Authenticating…' : 'Sign In with MFA'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="nx-btn nx-btn-sm"
-              onClick={() => { setUseRecovery(!useRecovery); setError(''); }}
-            >
-              <KeyRound size={14} aria-hidden="true" />
-              <span>{useRecovery ? 'Use authenticator app instead' : 'Use a single-use recovery code'}</span>
-            </button>
-          </form>
-        ) : null}
-
-        {mode === 'signup' ? (
+        {step === 'signup' ? (
           <form className="nx-form" onSubmit={handleSignup}>
             <div className="nx-field">
               <label className="nx-label" htmlFor="signup-name">Full Name</label>
@@ -240,12 +121,12 @@ export function AuthPage() {
               {busy ? 'Creating Account…' : 'Create Account & Setup TOTP'}
             </button>
             <div style={{ fontSize: 12, color: 'var(--nx-text-secondary)' }}>
-              Accounts cannot become active until both email verification and mandatory RFC 6238 TOTP enrollment succeed.
+              Accounts cannot become active until both email verification (via the emailed link) and mandatory RFC 6238 TOTP enrollment succeed.
             </div>
           </form>
         ) : null}
 
-        {mode === 'enroll-totp' && totpSetup ? (
+        {step === 'enroll-totp' && totpSetup ? (
           <form className="nx-form" onSubmit={handleVerifyEnrollment}>
             <div style={{ fontWeight: 600 }}>Mandatory TOTP Authenticator Enrollment</div>
             <div style={{ fontSize: 13, color: 'var(--nx-text-secondary)' }}>
@@ -255,9 +136,13 @@ export function AuthPage() {
               <img src={totpSetup.qrDataUrl} alt="TOTP Authenticator QR Code" width={210} height={210} />
             </div>
             <div className="nx-code-box" style={{ fontSize: 11.5 }}>{totpSetup.provisioningUri}</div>
-            {devEmailToken ? (
+            {!emailDelivered && devEmailToken ? (
               <div className="nx-banner" style={{ fontSize: 12 }}>
-                SMTP not configured (non-prod). Email verification token: <span className="mono">{devEmailToken}</span>
+                SMTP is not configured (non-prod). Open{' '}
+                <Link to={`/verify-email?token=${encodeURIComponent(devEmailToken)}`}>
+                  Verify Email Link
+                </Link>{' '}
+                after saving your recovery codes.
               </div>
             ) : null}
             <div className="nx-field">
@@ -279,7 +164,7 @@ export function AuthPage() {
           </form>
         ) : null}
 
-        {mode === 'recovery-codes' && recoveryCodes ? (
+        {step === 'recovery-codes' && recoveryCodes ? (
           <div className="nx-form">
             <div style={{ fontWeight: 600, color: 'var(--nx-warning)' }}>
               Save Your Single-Use Recovery Codes Now
@@ -292,33 +177,28 @@ export function AuthPage() {
                 <span key={code}>{code}</span>
               ))}
             </div>
-            <button
-              type="button"
-              className="nx-btn nx-btn-primary"
-              onClick={() => setMode(devEmailToken ? 'verify-email' : 'login')}
-            >
-              {devEmailToken ? 'Continue to Verify Email' : 'Continue to Sign In'}
-            </button>
+            {emailDelivered ? (
+              <div style={{ fontSize: 13, color: 'var(--nx-text-secondary)' }}>
+                Check your inbox and click the verification link sent to <strong className="mono">{email}</strong> before signing in.
+              </div>
+            ) : devEmailToken ? (
+              <Link
+                to={`/verify-email?token=${encodeURIComponent(devEmailToken)}`}
+                className="nx-btn nx-btn-primary"
+                style={{ textAlign: 'center' }}
+              >
+                Verify Email Now (Non-Prod)
+              </Link>
+            ) : null}
+            <Link to="/login" className="nx-btn" style={{ textAlign: 'center' }}>
+              Go to Sign In
+            </Link>
           </div>
         ) : null}
 
-        {mode === 'verify-email' ? (
-          <form className="nx-form" onSubmit={handleVerifyEmail}>
-            <div className="nx-field">
-              <label className="nx-label" htmlFor="verify-token">Email Verification Token</label>
-              <input
-                id="verify-token"
-                className="nx-input mono"
-                value={verifyToken}
-                onChange={(e) => setVerifyToken(e.target.value)}
-                required
-              />
-            </div>
-            <button type="submit" className="nx-btn nx-btn-primary" disabled={busy}>
-              {busy ? 'Verifying…' : 'Verify Email'}
-            </button>
-          </form>
-        ) : null}
+        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--nx-border)', fontSize: 13, color: 'var(--nx-text-secondary)' }}>
+          Already have an account? <Link to="/login">Sign In</Link>
+        </div>
       </div>
     </div>
   );

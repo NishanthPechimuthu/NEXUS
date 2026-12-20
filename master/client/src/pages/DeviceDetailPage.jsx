@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { RefreshCw, ShieldAlert } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { ErrorState, LoadingState } from '../components/States.jsx';
@@ -24,6 +24,7 @@ const TABS = [
 
 export function DeviceDetailPage() {
   const { deviceId } = useParams();
+  const navigate = useNavigate();
   const { activeOrg } = useAuth();
   const canManage = ['Owner', 'Admin'].includes(activeOrg?.role);
   const canRunCommands = canManage || (activeOrg?.role === 'Operator' && activeOrg?.canExecuteServiceCommands);
@@ -77,6 +78,8 @@ export function DeviceDetailPage() {
 
   useEffect(() => {
     load();
+    const timer = setInterval(load, 15_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const handleSaveConfig = async (e) => {
@@ -137,6 +140,15 @@ export function DeviceDetailPage() {
         });
         setNotice(res.message);
         setPendingAction(null);
+      } else if (pendingAction?.type === 'delete') {
+        await apiFetch(`/api/devices/${encodeURIComponent(deviceId)}`, {
+          method: 'DELETE',
+          headers: { 'X-TOTP-Code': totpCode },
+        });
+        clearInput();
+        setTotpOpen(false);
+        navigate('/devices');
+        return;
       }
       clearInput();
       setTotpOpen(false);
@@ -202,9 +214,23 @@ export function DeviceDetailPage() {
                 <span>Revoke Device</span>
               </button>
             ) : null}
+            {canManage ? (
+              <button
+                type="button"
+                className="nx-btn nx-btn-sm nx-btn-danger"
+                onClick={() => setPendingAction({ type: 'delete', confirmStep: true })}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+                <span>Delete Device</span>
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
+
+      {device.statusReason ? (
+        <div className="nx-banner" role="status">{device.statusReason}</div>
+      ) : null}
 
       {notice ? <div className="nx-banner nx-banner-info" role="status">{notice}</div> : null}
       {error ? <div className="nx-banner nx-banner-critical" role="alert">{error}</div> : null}
@@ -551,15 +577,23 @@ export function DeviceDetailPage() {
 
       <ConfirmDialog
         open={Boolean(pendingAction?.confirmStep)}
-        title={pendingAction?.type === 'revoke' ? 'Revoke Device Access' : 'Rotate Device Credential'}
+        title={
+          pendingAction?.type === 'delete'
+            ? 'Delete Device Permanently'
+            : pendingAction?.type === 'revoke'
+              ? 'Revoke Device Access'
+              : 'Rotate Device Credential'
+        }
         description={
-          pendingAction?.type === 'revoke'
-            ? 'Revoking immediately disconnects the Agent and invalidates its long-term credential and signing key.'
-            : 'Rotating invalidates the current credential and issues a fresh one-time re-pairing token.'
+          pendingAction?.type === 'delete'
+            ? 'Deleting permanently removes this device, its pairing tokens, monitoring configuration, metrics, service states, and incidents from the Master.'
+            : pendingAction?.type === 'revoke'
+              ? 'Revoking immediately disconnects the Agent and invalidates its long-term credential and signing key.'
+              : 'Rotating invalidates the current credential and issues a fresh one-time re-pairing token.'
         }
         targetSummary={`Device: ${device.name} (${device.deviceId})`}
         confirmLabel="Continue to TOTP Step-Up"
-        danger={pendingAction?.type === 'revoke'}
+        danger={pendingAction?.type === 'revoke' || pendingAction?.type === 'delete'}
         onCancel={() => setPendingAction(null)}
         onConfirm={() => {
           setPendingAction({ ...pendingAction, confirmStep: false });

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Copy, Plus } from 'lucide-react';
+import { Copy, Plus, Trash2 } from 'lucide-react';
 import { apiFetch } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { DataTable } from '../components/DataTable.jsx';
 import { ErrorState, LoadingState } from '../components/States.jsx';
 import { DeviceHealthIndicator, LastSeen } from '../components/DeviceIndicators.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
+import { ConfirmDialog } from '../components/ConfirmDialog.jsx';
+import { TOTPChallenge } from '../components/TOTPChallenge.jsx';
 
 export function DevicesPage() {
   const { activeOrg } = useAuth();
@@ -28,6 +30,9 @@ export function DevicesPage() {
   const [busy, setBusy] = useState(false);
   const [pairingResult, setPairingResult] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [totpOpen, setTotpOpen] = useState(false);
+  const [totpError, setTotpError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -53,6 +58,8 @@ export function DevicesPage() {
 
   useEffect(() => {
     load();
+    const timer = setInterval(load, 15_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const handleAddDevice = async (e) => {
@@ -88,6 +95,26 @@ export function DevicesPage() {
     await navigator.clipboard.writeText(pairingResult.token);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDeleteWithTotp = async (totpCode, clearInput) => {
+    if (!pendingDelete) return;
+    setBusy(true);
+    setTotpError('');
+    try {
+      await apiFetch(`/api/devices/${encodeURIComponent(pendingDelete.deviceId)}`, {
+        method: 'DELETE',
+        headers: { 'X-TOTP-Code': totpCode },
+      });
+      clearInput();
+      setTotpOpen(false);
+      setPendingDelete(null);
+      await load();
+    } catch (err) {
+      setTotpError(err.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -207,6 +234,25 @@ export function DevicesPage() {
                 header: 'Last Heartbeat',
                 render: (d) => <LastSeen timestamp={d.lastHeartbeatAt} ageSeconds={d.heartbeatAgeSeconds} />,
               },
+              ...(canManage
+                ? [
+                    {
+                      key: 'actions',
+                      header: 'Actions',
+                      render: (d) => (
+                        <button
+                          type="button"
+                          className="nx-btn nx-btn-sm nx-btn-danger"
+                          onClick={() => setPendingDelete({ ...d, confirmStep: true })}
+                          aria-label={`Delete device ${d.name}`}
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                          <span>Delete</span>
+                        </button>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
             rows={devices}
             emptyTitle="No devices registered"
@@ -278,6 +324,34 @@ export function DevicesPage() {
           </div>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete?.confirmStep)}
+        title="Delete Device Permanently"
+        description="Deleting permanently removes this device, its pairing tokens, monitoring configuration, metrics, service states, and incidents."
+        targetSummary={pendingDelete ? `Device: ${pendingDelete.name} (${pendingDelete.deviceId})` : ''}
+        confirmLabel="Continue to TOTP Step-Up"
+        danger
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          setPendingDelete({ ...pendingDelete, confirmStep: false });
+          setTotpError('');
+          setTotpOpen(true);
+        }}
+      />
+
+      <TOTPChallenge
+        open={totpOpen}
+        targetSummary={pendingDelete ? `Delete ${pendingDelete.name} (${pendingDelete.deviceId})` : ''}
+        actionLabel="Verify & Delete Device"
+        busy={busy}
+        error={totpError}
+        onSubmit={handleDeleteWithTotp}
+        onCancel={() => {
+          setTotpOpen(false);
+          setPendingDelete(null);
+        }}
+      />
     </>
   );
 }

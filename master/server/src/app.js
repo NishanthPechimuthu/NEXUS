@@ -37,7 +37,10 @@ export function createApp() {
       origin(origin, callback) {
         if (!origin) return callback(null, true);
         if (env.corsOrigins.includes(origin)) return callback(null, true);
-        return callback(new Error('Origin not permitted by CORS policy'));
+        const err = new Error(`Origin not permitted by CORS policy: ${origin}`);
+        err.statusCode = 403;
+        err.code = 'CORS_FORBIDDEN';
+        return callback(err);
       },
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

@@ -506,6 +506,46 @@ devicesRouter.post(
   })
 );
 
+devicesRouter.delete(
+  '/:deviceId',
+  requireRole('Owner', 'Admin'),
+  requireTotpStepUp,
+  asyncHandler(async (req, res) => {
+    const device = await Device.findOne({
+      deviceId: req.params.deviceId,
+      organizationId: req.organizationId,
+    });
+    if (!device) throw new AppError('Device not found', 404, 'DEVICE_NOT_FOUND');
+
+    disconnectAgentSocket(device.deviceId, 'Device deleted');
+
+    await Promise.all([
+      PairingToken.deleteMany({ deviceRecordId: device._id }),
+      MonitoringConfiguration.deleteMany({ deviceRecordId: device._id }),
+      MetricSample.deleteMany({ deviceRecordId: device._id }),
+      ServiceState.deleteMany({ deviceRecordId: device._id }),
+      Command.deleteMany({ deviceRecordId: device._id }),
+      Incident.deleteMany({ deviceRecordId: device._id }),
+      Device.deleteOne({ _id: device._id, organizationId: req.organizationId }),
+    ]);
+
+    await recordAudit({
+      organizationId: req.organizationId,
+      actorId: req.user._id,
+      actorEmail: req.user.email,
+      action: 'device.deleted',
+      targetType: 'device',
+      targetId: device.deviceId,
+      outcome: 'success',
+      severity: 'critical',
+      req,
+      metadata: { name: device.name, dataSource: device.dataSource },
+    });
+
+    res.json({ message: `Device "${device.name}" (${device.deviceId}) deleted.` });
+  })
+);
+
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

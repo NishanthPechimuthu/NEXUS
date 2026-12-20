@@ -63,9 +63,17 @@ export const env = {
   ...raw,
   isProd: raw.NODE_ENV === 'production',
   isTest: raw.NODE_ENV === 'test',
-  corsOrigins: raw.CORS_ALLOWED_ORIGINS.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean),
+  corsOrigins: Array.from(
+    new Set([
+      ...raw.CORS_ALLOWED_ORIGINS.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      raw.APP_ORIGIN,
+      ...(raw.NODE_ENV === 'development'
+        ? ['http://localhost:5173', 'http://127.0.0.1:5173']
+        : []),
+    ])
+  ),
   jwtAccessSecret:
     raw.JWT_ACCESS_SECRET || 'dev-only-access-secret-not-for-production-use-000001',
   jwtRefreshSecret:

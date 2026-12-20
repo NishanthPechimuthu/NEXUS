@@ -209,50 +209,65 @@ authRouter.post(
   })
 );
 
+async function verifyEmailToken(rawToken, req) {
+  const tokenHash = sha256Hex(rawToken);
+  const user = await User.findOne({
+    emailVerificationTokenHash: tokenHash,
+  }).select('+emailVerificationTokenHash +emailVerificationExpiresAt');
+
+  if (!user) {
+    throw new AppError('Invalid or already used verification token', 400, 'INVALID_VERIFICATION_TOKEN');
+  }
+
+  if (user.emailVerificationExpiresAt && user.emailVerificationExpiresAt < new Date()) {
+    throw new AppError('Verification token has expired', 400, 'VERIFICATION_TOKEN_EXPIRED');
+  }
+
+  user.emailVerifiedAt = new Date();
+  user.emailVerificationTokenHash = null;
+  user.emailVerificationExpiresAt = null;
+  if (user.status === 'pending_email') {
+    user.status = user.totpEnabled ? 'active' : 'pending_totp';
+  }
+  await user.save();
+
+  await recordAudit({
+    organizationId: user.defaultOrganizationId,
+    actorId: user._id,
+    actorEmail: user.email,
+    action: 'auth.email_verified',
+    targetType: 'user',
+    targetId: String(user._id),
+    outcome: 'success',
+    severity: 'info',
+    req,
+  });
+
+  return {
+    message: user.totpEnabled
+      ? 'Email verified and account is now active.'
+      : 'Email verified. Complete mandatory TOTP setup to activate your account.',
+    user: user.toSafeJSON(),
+  };
+}
+
+authRouter.get(
+  '/verify-email',
+  authRateLimiter,
+  validate(verifyEmailSchema, 'query'),
+  asyncHandler(async (req, res) => {
+    const result = await verifyEmailToken(req.query.token, req);
+    res.json(result);
+  })
+);
+
 authRouter.post(
   '/verify-email',
   authRateLimiter,
   validate(verifyEmailSchema),
   asyncHandler(async (req, res) => {
-    const tokenHash = sha256Hex(req.body.token);
-    const user = await User.findOne({
-      emailVerificationTokenHash: tokenHash,
-    }).select('+emailVerificationTokenHash +emailVerificationExpiresAt');
-
-    if (!user) {
-      throw new AppError('Invalid or already used verification token', 400, 'INVALID_VERIFICATION_TOKEN');
-    }
-
-    if (user.emailVerificationExpiresAt && user.emailVerificationExpiresAt < new Date()) {
-      throw new AppError('Verification token has expired', 400, 'VERIFICATION_TOKEN_EXPIRED');
-    }
-
-    user.emailVerifiedAt = new Date();
-    user.emailVerificationTokenHash = null;
-    user.emailVerificationExpiresAt = null;
-    if (user.status === 'pending_email') {
-      user.status = user.totpEnabled ? 'active' : 'pending_totp';
-    }
-    await user.save();
-
-    await recordAudit({
-      organizationId: user.defaultOrganizationId,
-      actorId: user._id,
-      actorEmail: user.email,
-      action: 'auth.email_verified',
-      targetType: 'user',
-      targetId: String(user._id),
-      outcome: 'success',
-      severity: 'info',
-      req,
-    });
-
-    res.json({
-      message: user.totpEnabled
-        ? 'Email verified and account is now active.'
-        : 'Email verified. Complete mandatory TOTP setup to activate your account.',
-      user: user.toSafeJSON(),
-    });
+    const result = await verifyEmailToken(req.body.token, req);
+    res.json(result);
   })
 );
 
