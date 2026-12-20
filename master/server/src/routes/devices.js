@@ -91,6 +91,7 @@ function formatDevice(device, envMap, orgSettings) {
     heartbeatAgeSeconds: health.ageSeconds,
     statusReason: health.reason || null,
     latestSummary: device.latestSummary || {},
+    recentRequests: [...(device.recentRequests || [])].reverse(),
     createdAt: device.createdAt,
   };
 }

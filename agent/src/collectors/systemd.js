@@ -34,12 +34,13 @@ export async function collectSystemdServices(approvedServices = [], execImpl = e
   const results = [];
   for (const serviceName of approvedServices) {
     if (!SERVICE_NAME_REGEX.test(serviceName) || serviceName.includes('..')) continue;
+    const unitName = serviceName.endsWith('.service') ? serviceName : `${serviceName}.service`;
     try {
       const { stdout } = await execImpl(
         'systemctl',
         [
           'show',
-          `${serviceName}.service`,
+          unitName,
           '--property=ActiveState,SubState,UnitFileState,MainPID',
           '--no-pager',
         ],

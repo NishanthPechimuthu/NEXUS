@@ -306,6 +306,43 @@ export function DeviceDetailPage() {
               </div>
             </section>
           </div>
+
+          <section className="nx-panel">
+            <h2 className="nx-section-title">Recent Agent Requests (IP &amp; Protocol)</h2>
+            <DataTable
+              rowKey="_id"
+              columns={[
+                {
+                  key: 'timestamp',
+                  header: 'Time',
+                  render: (r) => <span className="mono" style={{ fontSize: 12 }}>{new Date(r.timestamp).toLocaleString()}</span>,
+                },
+                {
+                  key: 'protocol',
+                  header: 'Protocol',
+                  render: (r) => <span className="nx-badge nx-badge-info mono">{r.protocol}</span>,
+                },
+                {
+                  key: 'method',
+                  header: 'Method',
+                  render: (r) => <span className="mono">{r.method}</span>,
+                },
+                {
+                  key: 'path',
+                  header: 'Endpoint',
+                  render: (r) => <span className="mono">{r.path}</span>,
+                },
+                {
+                  key: 'remoteIp',
+                  header: 'Source IP',
+                  render: (r) => <span className="mono">{r.remoteIp || '—'}</span>,
+                },
+              ]}
+              rows={device.recentRequests || []}
+              emptyTitle="No agent requests recorded yet"
+              emptyMessage="Requests appear here as the Agent connects via HTTPS or WebSocket."
+            />
+          </section>
         </>
       ) : null}
 

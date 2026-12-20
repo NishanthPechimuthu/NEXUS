@@ -69,6 +69,41 @@ export async function requireAgentAuth(req, _res, next) {
     }
 
     req.device = device;
+
+    const forwardedFor = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
+    const remoteIp = String(
+      (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor)?.split(',')[0]?.trim() ||
+        req.ip ||
+        req.socket?.remoteAddress ||
+        ''
+    ).slice(0, 100);
+    const forwardedProto = req.headers['x-forwarded-proto'];
+    const protocol = String(
+      (Array.isArray(forwardedProto) ? forwardedProto[0] : forwardedProto)?.split(',')[0]?.trim() ||
+        req.protocol ||
+        'http'
+    ).toUpperCase();
+
+    Device.updateOne(
+      { _id: device._id },
+      {
+        $push: {
+          recentRequests: {
+            $each: [
+              {
+                timestamp: new Date(),
+                protocol,
+                method: req.method,
+                path: req.originalUrl.split('?')[0],
+                remoteIp,
+              },
+            ],
+            $slice: -20,
+          },
+        },
+      }
+    ).catch(() => {});
+
     return next();
   } catch (err) {
     return next(err);

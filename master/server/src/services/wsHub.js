@@ -44,9 +44,36 @@ export function attachWebSocketHub(httpServer) {
       }
 
       agentSockets.set(deviceId, socket);
+      const forwardedFor = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
+      const remoteIp = String(
+        (Array.isArray(forwardedFor) ? forwardedFor[0] : forwardedFor)?.split(',')[0]?.trim() ||
+          req.socket?.remoteAddress ||
+          ''
+      ).slice(0, 100);
+      const forwardedProto = req.headers['x-forwarded-proto'];
+      const isTls =
+        Boolean(req.socket?.encrypted) ||
+        String(forwardedProto || '').toLowerCase().includes('https');
+
       await Device.updateOne(
         { _id: device._id },
-        { $set: { wsConnected: true, lastHeartbeatAt: new Date() } }
+        {
+          $set: { wsConnected: true, lastHeartbeatAt: new Date() },
+          $push: {
+            recentRequests: {
+              $each: [
+                {
+                  timestamp: new Date(),
+                  protocol: isTls ? 'WSS' : 'WS',
+                  method: 'CONNECT',
+                  path: '/ws/agent',
+                  remoteIp,
+                },
+              ],
+              $slice: -20,
+            },
+          },
+        }
       );
       logger.info('Agent WebSocket connected', { deviceId });
 

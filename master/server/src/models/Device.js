@@ -41,6 +41,18 @@ const deviceSchema = new mongoose.Schema(
     dataSource: { type: String, enum: ['REAL', 'SIMULATED'], default: 'REAL', index: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     lastSeenNonces: { type: [String], default: [], select: false },
+    recentRequests: {
+      type: [
+        {
+          timestamp: { type: Date, default: Date.now },
+          protocol: { type: String, default: 'HTTPS' },
+          method: { type: String, default: 'POST' },
+          path: { type: String, default: '' },
+          remoteIp: { type: String, default: '' },
+        },
+      ],
+      default: [],
+    },
     latestSummary: {
       cpuPercent: { type: Number, default: null },
       memoryPercent: { type: Number, default: null },

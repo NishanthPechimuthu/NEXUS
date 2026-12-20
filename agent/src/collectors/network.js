@@ -21,6 +21,14 @@ export function parseProcNetDev(content) {
   return counters;
 }
 
+function safeNetworkInterfaces() {
+  try {
+    return os.networkInterfaces() || {};
+  } catch {
+    return {};
+  }
+}
+
 export function collectNetwork({ allowedInterfaces = [], includeIpAddresses = true } = {}) {
   let counters = new Map();
   try {
@@ -31,7 +39,7 @@ export function collectNetwork({ allowedInterfaces = [], includeIpAddresses = tr
     counters = new Map();
   }
 
-  const osIfaces = os.networkInterfaces();
+  const osIfaces = safeNetworkInterfaces();
   const filterSet = new Set(allowedInterfaces || []);
   const names = new Set([...counters.keys(), ...Object.keys(osIfaces).filter((n) => n !== 'lo')]);
 
@@ -51,7 +59,7 @@ export function collectNetwork({ allowedInterfaces = [], includeIpAddresses = tr
 }
 
 export function detectPrimaryIp() {
-  const osIfaces = os.networkInterfaces();
+  const osIfaces = safeNetworkInterfaces();
   for (const [name, list] of Object.entries(osIfaces)) {
     if (name === 'lo' || !list) continue;
     const v4 = list.find((addr) => addr.family === 'IPv4' && !addr.internal);
