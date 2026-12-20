@@ -14,7 +14,7 @@ if [[ $# -ne 2 ]]; then
 fi
 
 OP="$1"
-SERVICE="$2"
+SERVICE="${2%.service}"
 
 case "$OP" in
   start|stop|restart) ;;

@@ -578,6 +578,15 @@ export function DeviceDetailPage() {
               { key: 'operation', header: 'Operation', render: (c) => <span className="mono">{c.operation}</span> },
               { key: 'status', header: 'Status', render: (c) => <CommandStatus status={c.status} /> },
               { key: 'exitCode', header: 'Exit', render: (c) => <span className="mono">{c.exitCode ?? '—'}</span> },
+              {
+                key: 'output',
+                header: 'Output / Error',
+                render: (c) => (
+                  <span className="mono" style={{ fontSize: 12, color: c.errorReason ? 'var(--nx-critical)' : 'var(--nx-text-secondary)' }}>
+                    {c.errorReason || c.output || '—'}
+                  </span>
+                ),
+              },
               { key: 'requestedByEmail', header: 'Requested By' },
             ]}
             rows={commands}
