@@ -1,0 +1,27 @@
+/* NEXUS Meta Design Guide v1.0 Semantic Tokens */
+:root {
+  --nx-bg-app: #050b12;
+  --nx-surface-main: #242424;
+  --nx-surface-secondary: #2d2d2d;
+  --nx-surface-card: #383838;
+  --nx-bg-header: #050b12;
+  --nx-accent: #ff9800;
+  --nx-accent-hover: #f57c00;
+  --nx-text-primary: #f5f7fa;
+  --nx-text-secondary: #aab4c0;
+  --nx-border: #46505c;
+  --nx-success: #22c55e;
+  --nx-warning: #f59e0b;
+  --nx-critical: #ef4444;
+  --nx-info: #38bdf8;
+
+  --nx-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --nx-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --nx-radius-sm: 4px;
+  --nx-radius-md: 6px;
+  --nx-radius-lg: 8px;
+
+  --nx-sidebar-width: 236px;
+  --nx-topbar-height: 56px;
+}
