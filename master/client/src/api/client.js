@@ -6,9 +6,14 @@ function readCookie(name) {
 }
 
 let activeOrgId = null;
+let cachedCsrfToken = '';
 
 export function setActiveOrganizationHeader(orgId) {
   activeOrgId = orgId || null;
+}
+
+export function setCsrfToken(token) {
+  if (token) cachedCsrfToken = token;
 }
 
 export async function apiFetch(path, options = {}, _retry = false) {
@@ -24,7 +29,7 @@ export async function apiFetch(path, options = {}, _retry = false) {
   }
 
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const csrf = readCookie('nexus_csrf');
+    const csrf = readCookie('nexus_csrf') || cachedCsrfToken;
     if (csrf) headers['X-CSRF-Token'] = csrf;
   }
 
@@ -45,6 +50,12 @@ export async function apiFetch(path, options = {}, _retry = false) {
       credentials: 'include',
     });
     if (refreshRes.ok) {
+      try {
+        const refreshJson = await refreshRes.clone().json();
+        if (refreshJson?.csrfToken) cachedCsrfToken = refreshJson.csrfToken;
+      } catch {
+        // ignore parse errors
+      }
       return apiFetch(path, options, true);
     }
   }
@@ -55,6 +66,10 @@ export async function apiFetch(path, options = {}, _retry = false) {
     json = text ? JSON.parse(text) : {};
   } catch {
     json = { raw: text };
+  }
+
+  if (json?.csrfToken) {
+    cachedCsrfToken = json.csrfToken;
   }
 
   if (!res.ok) {
